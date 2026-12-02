@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>BSBA Portal | Transaction & Room Management System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-light">
+
+    <!-- LOGIN -->
+    <div id="loginSection" class="container d-flex justify-content-center align-items-center min-vh-100">
+        <div class="card shadow-lg border-0 rounded-4 p-5" style="width: 100%; max-width: 450px;">
+            <div class="text-center mb-4">
+                <h2 class="fw-bold text-dark">BSBA Portal</h2>
+                <p class="text-muted small">Student Transaction & Room Management System</p>
+            </div>
+            <form id="loginForm">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Select Role</label>
+                    <select id="userRole" class="form-select" required>
+                        <option value="student">Student Portal</option>
+                        <option value="admin">Administrator / Staff</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">User ID / Email</label>
+                    <input type="text" id="loginUser" class="form-control" placeholder="e.g., 2024-0012 or admin" required>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">Password</label>
+                    <input type="password" id="loginPass" class="form-control" placeholder="Enter password" required>
+                </div>
+                <button type="submit" class="btn btn-dark w-100 py-2 fw-bold">Login to System</button>
+                <div id="loginError" class="text-danger small mt-3 text-center hidden">Invalid credentials. Please try again.</div>
+            </form>
+            <div class="mt-4 text-center">
+                <small class="text-muted">Demo Student ID: <strong>2024-0012</strong> (pass: student123) | Admin: <strong>admin</strong> (pass: admin)</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="dashboardSection" class="hidden">
+
+        <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
+            <div class="container">
+                <a class="navbar-brand fw-bold" href="#">BSBA Portal | <span id="navRoleTitle" class="text-warning">Dashboard</span></a>
+                <div class="d-flex align-items-center gap-3">
+                    <span id="welcomeUser" class="text-light small"></span>
+                    <button id="logoutBtn" class="btn btn-outline-light btn-sm">Logout</button>
+                </div>
+            </div>
+        </nav>
+
+        <div class="container my-5">
+
+            <div class="p-5 mb-4 bg-white rounded-4 shadow-sm border">
+                <h1 class="display-6 fw-bold text-dark">BSBA Student Transaction & Room Management</h1>
+                <p class="text-muted mb-0" id="bannerText"></p>
+            </div>
+
+            <!-- Transactions -->
+            <section id="transactions" class="mb-5">
+                <div class="card border-0 shadow-sm rounded-4 p-4">
+                    <h3 class="text-secondary mb-3" id="txTitle">Transactions</h3>
+
+                    <form id="txForm" class="row g-3 mb-2 p-3 bg-light rounded-3 border">
+                        <div class="col-md-3 admin-only hidden">
+                            <input type="text" id="txStudentId" class="form-control" placeholder="Student ID (e.g., 2024-0012)">
+                        </div>
+                        <div class="col-md-3">
+                            <select id="txType" class="form-select" required>
+                                <option value="Tuition Fee Payment">Tuition Fee Payment</option>
+                                <option value="Lab Fee Deposit">Lab Fee Deposit</option>
+                                <option value="Clearance Request">Clearance Request</option>
+                                <option value="Transcript Request">Transcript Request</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="col-md">
+                            <input type="text" id="txDetails" class="form-control" placeholder="Amount / Details (e.g., ₱1,500.00 or Official Copy)" required>
+                        </div>
+                        <div class="col-md-auto">
+                            <button type="submit" class="btn btn-dark" id="txSubmitBtn">Submit Request</button>
+                        </div>
+                    </form>
+                    <p id="txMessage" class="small mb-3"></p>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <input type="text" id="searchTransaction" class="form-control" placeholder="Search by Student Name or ID...">
+                        </div>
+                        <div class="col-md-6">
+                            <select id="filterStatus" class="form-select">
+                                <option value="all">Filter Status (All)</option>
+                                <option value="Approved">Approved</option>
+                                <option value="Pending">Pending</option>
+                                <option value="Rejected">Rejected</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Student ID</th>
+                                    <th>Name</th>
+                                    <th>Transaction Type</th>
+                                    <th>Amount / Details</th>
+                                    <th>Status</th>
+                                    <th class="admin-only hidden">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="transactionTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Rooms -->
+            <section id="rooms" class="mb-5">
+                <div class="card border-0 shadow-sm rounded-4 p-4">
+                    <h3 class="mb-3 text-secondary">BSBA Lecture & Computer Rooms</h3>
+                    <div class="row g-4" id="roomGrid"></div>
+
+                    <form id="roomForm" class="row g-3 mt-3 p-3 bg-light rounded-3 border admin-only hidden">
+                        <div class="col-12"><strong>Add a Room</strong></div>
+                        <div class="col-md-4"><input type="text" id="newRoomName" class="form-control" placeholder="Room name" required></div>
+                        <div class="col-md-3"><input type="text" id="newRoomCapacity" class="form-control" placeholder="Capacity (e.g., 30 Seats)"></div>
+                        <div class="col-md-3"><input type="text" id="newRoomType" class="form-control" placeholder="Type (e.g., Lecture Room)"></div>
+                        <div class="col-md-2"><button type="submit" class="btn btn-dark w-100">Add Room</button></div>
+                    </form>
+                    <p id="roomMessage" class="small mt-2 mb-0"></p>
+                </div>
+            </section>
+
+            <!-- Find & Reserve -->
+            <section id="reserve" class="mb-5">
+                <div class="card border-0 shadow-sm rounded-4 p-4">
+                    <h3 class="mb-1 text-secondary">Find & Reserve a Room</h3>
+                    <p class="text-muted small">Pick the date and time of your next class to see which rooms are free.</p>
+
+                    <form id="availForm" class="row g-3 p-3 bg-light rounded-3 border">
+                        <div class="col-md-3 admin-only hidden">
+                            <label class="form-label small fw-semibold">Reserved for</label>
+                            <input type="text" id="resName" class="form-control" placeholder="Representative name">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Date</label>
+                            <input type="date" id="availDate" class="form-control" required>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold">Start</label>
+                            <input type="time" id="availStart" class="form-control" required>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold">End</label>
+                            <input type="time" id="availEnd" class="form-control" required>
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button type="submit" class="btn btn-dark w-100">Check Rooms</button>
+                        </div>
+                    </form>
+                    <p id="availMessage" class="small mt-3 mb-2"></p>
+                    <div class="row g-3" id="availGrid"></div>
+                </div>
+            </section>
+
+            <!-- Reservations -->
+            <section id="reservations" class="mb-5">
+                <div class="card border-0 shadow-sm rounded-4 p-4">
+                    <h3 class="mb-3 text-secondary" id="resTitle">Reservations</h3>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Room</th>
+                                    <th>Date</th>
+                                    <th>Time</th>
+                                    <th class="admin-only hidden">Reserved By</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="reservationTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Booked slots -->
+            <section id="schedule" class="mb-5">
+                <div class="card border-0 shadow-sm rounded-4 p-4">
+                    <h3 class="mb-1 text-secondary">Upcoming Booked Slots</h3>
+                    <p class="text-muted small">Approved bookings. These times are not available.</p>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead class="table-light">
+                                <tr><th>Room</th><th>Date</th><th>Time</th></tr>
+                            </thead>
+                            <tbody id="scheduleTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <footer class="text-center py-4 bg-dark text-white">
+            <p class="mb-0">&copy; 2026 Department of Business Administration. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
