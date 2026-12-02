@@ -6,6 +6,8 @@ let reservations = [];
 let schedule = [];
 let events = null;
 let refreshTimer = null;
+let pollTimer = null;
+let refreshing = false;
 let lastQuery = null;
 
 const $ = (id) => document.getElementById(id);
@@ -64,6 +66,7 @@ $("loginForm").addEventListener("submit", async (e) => {
     applyRole();
     await loadAll();
     connectEvents();
+    startPolling();
   } catch (err) {
     $("loginError").classList.remove("hidden");
   }
@@ -74,6 +77,7 @@ function logout() {
     events.close();
     events = null;
   }
+  clearInterval(pollTimer);
   token = null;
   currentUser = null;
   lastQuery = null;
@@ -110,7 +114,8 @@ function snapshot() {
 }
 
 async function refreshAll() {
-  if (!token) return;
+  if (!token || refreshing) return;
+  refreshing = true;
   const before = snapshot();
   try {
     await loadAll();
@@ -125,7 +130,17 @@ async function refreshAll() {
     await runAvailability();
   } catch (err) {
     /* ignore, the next update will try again */
+  } finally {
+    refreshing = false;
   }
+}
+
+// Backup in case the live connection is blocked: re-check every 4 seconds
+function startPolling() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(() => {
+    if (!document.hidden) refreshAll();
+  }, 4000);
 }
 
 function connectEvents() {
