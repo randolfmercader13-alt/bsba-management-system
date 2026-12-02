@@ -26,6 +26,44 @@ function adminOnly(req, res, next) {
   next();
 }
 
+// ---------- Live updates (Server-Sent Events) ----------
+const clients = new Set();
+
+app.get("/api/events", (req, res) => {
+  const user = sessions.get(req.query.token);
+  if (!user) return res.status(401).end();
+
+  res.set({
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache",
+    Connection: "keep-alive",
+    "X-Accel-Buffering": "no"
+  });
+  res.flushHeaders();
+  res.write("retry: 2000\n\n");
+
+  clients.add(res);
+  const ping = setInterval(() => res.write(": ping\n\n"), 25000);
+  req.on("close", () => {
+    clearInterval(ping);
+    clients.delete(res);
+  });
+});
+
+function broadcast() {
+  for (const res of clients) res.write(`data: ${JSON.stringify({ type: "refresh" })}\n\n`);
+}
+
+// Any successful change (add, approve, reject, delete, reserve) notifies everyone
+app.use("/api", (req, res, next) => {
+  if (req.method !== "GET" && req.path !== "/login") {
+    res.on("finish", () => {
+      if (res.statusCode < 400) broadcast();
+    });
+  }
+  next();
+});
+
 app.post("/api/login", (req, res) => {
   const { role, username, password } = req.body;
   const user = db
@@ -233,5 +271,5 @@ app.delete("/api/reservations/:id", auth, (req, res) => {
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on port ${PORT}`);
+  console.log(`Server running on port ${PORT}`);
 });
