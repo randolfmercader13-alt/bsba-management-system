@@ -4,6 +4,11 @@ let transactions = [];
 let rooms = [];
 let reservations = [];
 let schedule = [];
+let events = null;
+let refreshTimer = null;
+let pollTimer = null;
+let refreshing = false;
+let lastQuery = null;
 
 const $ = (id) => document.getElementById(id);
 const isAdmin = () => currentUser && currentUser.role === "admin";
@@ -20,6 +25,14 @@ function badge(status) {
 function showMsg(el, text, ok = true) {
   el.textContent = text;
   el.className = `small fw-semibold ${ok ? "text-success" : "text-danger"}`;
+}
+
+function toast(text) {
+  const el = document.createElement("div");
+  el.className = "toast-msg";
+  el.textContent = text;
+  $("toastBox").appendChild(el);
+  setTimeout(() => el.remove(), 5000);
 }
 
 async function api(url, method = "GET", body) {
@@ -52,14 +65,22 @@ $("loginForm").addEventListener("submit", async (e) => {
     $("dashboardSection").classList.remove("hidden");
     applyRole();
     await loadAll();
+    connectEvents();
+    startPolling();
   } catch (err) {
     $("loginError").classList.remove("hidden");
   }
 });
 
 function logout() {
+  if (events) {
+    events.close();
+    events = null;
+  }
+  clearInterval(pollTimer);
   token = null;
   currentUser = null;
+  lastQuery = null;
   $("dashboardSection").classList.add("hidden");
   $("loginSection").classList.remove("hidden");
   $("loginForm").reset();
@@ -82,6 +103,58 @@ function applyRole() {
 
 async function loadAll() {
   await Promise.all([loadTransactions(), loadRooms(), loadReservations(), loadSchedule()]);
+}
+
+// ---------- Live updates ----------
+function snapshot() {
+  const m = {};
+  transactions.forEach((t) => (m["t" + t.id] = { label: t.type, status: t.status }));
+  reservations.forEach((r) => (m["r" + r.id] = { label: `${r.room} on ${r.date}`, status: r.status }));
+  return m;
+}
+
+async function refreshAll() {
+  if (!token || refreshing) return;
+  refreshing = true;
+  const before = snapshot();
+  try {
+    await loadAll();
+    if (!isAdmin()) {
+      const after = snapshot();
+      for (const k in after) {
+        if (before[k] && before[k].status !== after[k].status) {
+          toast(`${k[0] === "t" ? "Transaction" : "Reservation"}: ${after[k].label} was ${after[k].status}.`);
+        }
+      }
+    }
+    await runAvailability();
+  } catch (err) {
+    /* ignore, the next update will try again */
+  } finally {
+    refreshing = false;
+  }
+}
+
+// Backup in case the live connection is blocked: re-check every 4 seconds
+function startPolling() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(() => {
+    if (!document.hidden) refreshAll();
+  }, 4000);
+}
+
+function connectEvents() {
+  if (events) events.close();
+  let opened = false;
+  events = new EventSource("/api/events?token=" + encodeURIComponent(token));
+  events.onopen = () => {
+    if (opened) refreshAll(); // reconnected, so catch up on anything missed
+    opened = true;
+  };
+  events.onmessage = () => {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(refreshAll, 150);
+  };
 }
 
 // ---------- Transactions ----------
@@ -196,8 +269,6 @@ $("roomForm").addEventListener("submit", async (e) => {
 });
 
 // ---------- Find & reserve ----------
-let lastQuery = null;
-
 async function runAvailability() {
   if (!lastQuery) return;
   const { date, start, end } = lastQuery;
